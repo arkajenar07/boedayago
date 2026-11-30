@@ -1,67 +1,230 @@
 <script setup lang="ts">
-// import trailerUrl from '~/assets/video/trailer.mp4'
-import trailerPoster from '~/assets/images/back in culture bg 2.png'
+import { CHAPTERS, GAME_METRICS, OFFICIAL_LINKS, type ChapterItem } from '~/data/gameData'
 
 useSeoMeta({
-  title: 'Back in Culture — A Journey Through Indonesian Heritage',
-  description: 'Follow a mysterious signal through an adventure of Indonesian history and culture.'
+  title: 'Back in Culture — Gim Petualangan Edukatif 3D Kebudayaan Nusantara | BUDAYA GO! 2026',
+  description: 'Jelajahi 5 chapter lintas zaman dari Jawa 1963, Bali 1932, Minangkabau 1895, hingga Sulawesi 1780 dalam gim 3D First-Person Godot 4 karya Tim Kita Gapake AI.',
+  ogImage: '/images/posters/og_image_1200x630.jpg'
 })
 
-const chapters = [
-  { number: '01', title: 'Desa yang Penuh Cerita', place: 'Kampung halaman', image: 'journey-village' },
-  { number: '02', title: 'Warna dan Irama Tradisi', place: 'Jantung kebudayaan', image: 'journey-culture' },
-  { number: '03', title: 'Warisan Sang Leluhur', place: 'Rahasia masa lalu', image: 'journey-heritage' }
+const route = useRoute()
+const heroVideoRef = ref<HTMLVideoElement | null>(null)
+const heroPaused = ref(false)
+const playerRef = ref<{ jumpToGameplay: (sec: number) => void; openTrailer: (sec?: number) => void } | null>(null)
+
+const initialSeek = computed<number | null>(() => {
+  const t = Number(route.query.t)
+  return Number.isFinite(t) && t >= 0 ? t : null
+})
+
+const initialTab = computed<'gameplay' | 'trailer' | 'showcase'>(() => {
+  const tab = String(route.query.tab || '')
+  if (tab === 'trailer' || tab === 'showcase') return tab
+  return 'gameplay'
+})
+
+function toggleHeroVideo() {
+  const el = heroVideoRef.value
+  if (!el) return
+  if (el.paused) {
+    el.play().catch(() => {})
+    heroPaused.value = false
+  } else {
+    el.pause()
+    heroPaused.value = true
+  }
+}
+
+function scrollAndPlayChapter(chapter: ChapterItem) {
+  const target = document.getElementById('gameplay')
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  setTimeout(() => {
+    playerRef.value?.jumpToGameplay(chapter.seekSec)
+  }, 260)
+}
+
+function scrollToTrailer() {
+  const target = document.getElementById('gameplay')
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  setTimeout(() => {
+    playerRef.value?.openTrailer(0)
+  }, 260)
+}
+
+const pillars = [
+  {
+    no: '01 / EKSPLORASI 3D',
+    symbol: '⌖',
+    title: 'First-Person & Senter Malam',
+    desc: 'Susuri Desa Wonosari, lembah Subak, Nagari Rumah Gadang, hingga dermaga Padewakang secara langsung dengan siklus siang–malam.'
+  },
+  {
+    no: '02 / MINI-GAME BUDAYA',
+    symbol: '♫',
+    title: '5 Permainan Tradisi Asli',
+    desc: 'Tabuh Gamelan Jawa & Gong Kebyar, atur pintu air Subak, tenun Songket Pandai Sikek, dan baca gulungan Aksara Lontara.'
+  },
+  {
+    no: '03 / NUSANTARA CODEX',
+    symbol: '✳',
+    title: '24 Entri 10 OPK Terkurasi',
+    desc: 'Setiap artefak, arsitektur, dan dialog tokoh adat terbuka otomatis ke dalam Kitab Catatan berformat JSON modular.'
+  }
 ]
 </script>
 
 <template>
   <div>
+    <!-- HERO WITH LIVE SEAMLESS 5-WORLD LOOP VIDEO -->
     <section class="hero">
-      <div class="hero-backdrop" />
+      <div class="hero-video-wrap">
+        <video
+          ref="heroVideoRef"
+          class="hero-video"
+          autoplay
+          muted
+          loop
+          playsinline
+          poster="/images/posters/poster_trailer_1920x1080.jpg"
+        >
+          <source src="/media/hero-loop.mp4" type="video/mp4">
+        </video>
+        <div class="hero-scrim" />
+      </div>
+
       <div class="hero-content page-width">
-        <p class="eyebrow"><span class="eyebrow-line" /> A HISTORICAL ADVENTURE GAME</p>
+        <div class="hero-badges">
+          <span class="hero-pill">BUDAYA GO! 2026 · KEMENTERIAN KEBUDAYAAN RI</span>
+          <span class="hero-pill pill-gold">v1.0 PLAYABLE · 5 CHAPTER + EPILOG</span>
+        </div>
+
         <h1>Setiap masa<br>meninggalkan <em>jejak.</em></h1>
         <p class="hero-copy">
-          Sebuah sinyal dari masa lalu. Sebuah perjalanan untuk menemukan
-          kembali cerita yang hampir terlupakan.
+          Ketika sebuah Radio Tua menangkap frekuensi lintas zaman, Budi dan Seto terlempar ke lima era Nusantara.
+          Jelajahi desa, mainkan tradisi, dan pulihkan <strong>Suara Nusantara</strong> sebelum ditelan Senyap.
         </p>
+
         <div class="hero-actions">
-          <NuxtLink class="button button-light" to="/journey">Jelajahi perjalanan <span aria-hidden="true">↗</span></NuxtLink>
-          <a class="text-link" href="#gameplay"><span class="play-icon" aria-hidden="true">▶</span> Lihat cuplikan game</a>
+          <a class="button button-light" href="#gameplay">
+            Tonton Playthrough Demo <span aria-hidden="true">▶</span>
+          </a>
+          <button type="button" class="button button-outline" @click="scrollToTrailer">
+            Putar Official Trailer v3 <span aria-hidden="true">↗</span>
+          </button>
+          <NuxtLink class="text-link" to="/journey">
+            <span class="play-icon" aria-hidden="true">⌖</span> Peta 5 Pulau
+          </NuxtLink>
         </div>
-        <div class="hero-index"><span>01</span> — 04 <span class="index-divider" /> JAWA, INDONESIA</div>
+
+        <div class="hero-partner-bar">
+          <img src="/images/logos/logo-kemenbud-dark.png" alt="Kementerian Kebudayaan RI" class="hero-partner-logo">
+          <span class="hero-partner-sep" aria-hidden="true" />
+          <img src="/images/logos/logo-budayago-dark.png" alt="BUDAYA GO! 2026" class="hero-partner-logo hero-partner-bgo">
+          <span class="hero-partner-sep" aria-hidden="true" />
+          <img src="/images/logos/logo-smk-telkom-dark.png" alt="SMK Telkom Sidoarjo" class="hero-partner-logo hero-partner-smk">
+        </div>
       </div>
-      <div class="hero-caption"><span class="caption-dot" /> SEBUAH KISAH TENTANG WAKTU, INGATAN, DAN RUMAH</div>
-      <div class="hero-scroll" aria-hidden="true"><span /> SCROLL TO EXPLORE</div>
+
+      <div class="hero-bottom-bar page-width">
+        <div class="hero-caption-inline">
+          <span class="caption-dot" />
+          <span>100% REKAMAN REAL-TIME 3D GODOT 4 · JAWA 1963 · BALI 1932 · MINANGKABAU 1895 · SULAWESI 1780</span>
+        </div>
+        <button type="button" class="hero-motion-btn" @click="toggleHeroVideo">
+          {{ heroPaused ? '▶ Putar Latar' : '❚❚ Jeda Latar' }}
+        </button>
+      </div>
     </section>
 
+    <!-- TELEMETRY STRIP -->
+    <section class="metrics-band">
+      <div class="page-width metrics-grid">
+        <article v-for="m in GAME_METRICS" :key="m.label" class="metric-item">
+          <strong class="metric-value">{{ m.value }}</strong>
+          <span class="metric-label">{{ m.label }}</span>
+          <p class="metric-detail">{{ m.detail }}</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- #GAMEPLAY INTERACTIVE SCREENING ROOM -->
     <section id="gameplay" class="intro-section section-pad">
       <div class="page-width intro-grid">
         <div>
-          <p class="eyebrow eyebrow-dark"><span class="eyebrow-line" /> SEBUAH PETUALANGAN INTERAKTIF</p>
-          <h2>Masa lalu bukan<br>sekadar <em>cerita.</em></h2>
+          <p class="eyebrow eyebrow-dark"><span class="eyebrow-line" /> REKAMAN GAMEPLAY &amp; TRAILER RESMI</p>
+          <h2>Budaya bukan sekadar<br>diceritakan — <em>tapi dijalani.</em></h2>
         </div>
         <div class="intro-copy">
           <p>
-            Ketika sebuah radio tua menangkap frekuensi misterius, perjalanan
-            melintasi waktu pun dimulai. Jelajahi desa, pecahkan teka-teki,
-            dan temukan warisan yang menghubungkan generasi.
+            Pilih tontonan langsung di bawah ini: mulai dari <strong>Playthrough Demo Sinematik (3:21)</strong>
+            dengan loncatan segmen antar-chapter, <strong>Official Trailer v3 (96 BPM · 8D Nusantara)</strong>,
+            hingga <strong>Video Showcase BUDAYA GO! 2026</strong>.
           </p>
-          <NuxtLink class="arrow-link" to="/about">Kenali lebih dekat <span aria-hidden="true">↗</span></NuxtLink>
+          <NuxtLink class="arrow-link" to="/culture">Buka 24 Entri Nusantara Codex <span aria-hidden="true">↗</span></NuxtLink>
         </div>
       </div>
 
       <div class="page-width gameplay-card">
-        <div class="gameplay-image">
-          <video class="gameplay-video" controls playsinline preload="metadata" :poster="trailerPoster">
-            <!-- <source :src="trailerUrl" type="video/mp4"> -->
-            Browser Anda tidak mendukung pemutaran video.
-          </video>
-        </div>
-        <div class="gameplay-caption"><span>OFFICIAL TRAILER</span><span>BACK IN CULTURE</span><span>EXPLORATION · PUZZLE · STORY</span></div>
+        <MediaShowcasePlayer
+          ref="playerRef"
+          :initial-tab="initialTab"
+          :initial-seek="initialSeek"
+        />
       </div>
     </section>
 
+    <!-- INTERACTIVE RADIO TUA ARCHIPELAGO DASHBOARD -->
+    <section class="radio-section section-pad">
+      <div class="page-width">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line" /> DASHBOARD INTERAKTIF RADIO TUA</p>
+            <h2>5 Pulau, 5 Zaman.<br><em>Satu Frekuensi.</em></h2>
+          </div>
+          <p class="section-side-copy">
+            Klik pulau atau titik frekuensi di peta Nusantara untuk membuka berkas tiap chapter, melihat 4 Act, mini-game budaya, lalu melompat langsung ke rekaman gameplay-nya.
+          </p>
+        </div>
+
+        <RadioMap @watch-chapter="scrollAndPlayChapter" />
+      </div>
+    </section>
+
+    <!-- 5 CHAPTER GALLERY CARDS -->
+    <section class="chapter-section section-pad">
+      <div class="page-width">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow eyebrow-dark"><span class="eyebrow-line" /> LIMA BABAK PLAYABLE + EPILOG 2026</p>
+            <h2>Jejak Nusantara yang<br>siap <em>dijelajahi.</em></h2>
+          </div>
+          <NuxtLink class="arrow-link" to="/journey">Lihat rincian 5 Chapter <span aria-hidden="true">↗</span></NuxtLink>
+        </div>
+
+        <div class="chapter-grid-five">
+          <article
+            v-for="chapter in CHAPTERS"
+            :key="chapter.id"
+            class="chapter-card"
+            @click="scrollAndPlayChapter(chapter)"
+          >
+            <div class="chapter-art">
+              <img :src="chapter.image" :alt="chapter.title" loading="lazy">
+              <span class="chapter-no">CH {{ chapter.number }} · {{ chapter.year }}</span>
+              <span class="chapter-freq">{{ chapter.frequency }}</span>
+              <span class="chapter-play-badge">▶ Tonton</span>
+            </div>
+            <div class="chapter-card-meta">
+              <p class="chapter-place">{{ chapter.island }} · {{ chapter.minigame }}</p>
+              <h3>{{ chapter.title }}</h3>
+              <p class="chapter-excerpt">{{ chapter.description }}</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- CORE PILLARS -->
     <section class="features-section section-pad">
       <div class="page-width">
         <div class="section-heading">
@@ -69,58 +232,40 @@ const chapters = [
             <p class="eyebrow"><span class="eyebrow-line" /> TEMUKAN DUNIA DI BALIK FREKUENSI</p>
             <h2>Lebih dari sekadar<br><em>perjalanan.</em></h2>
           </div>
-          <p class="section-side-copy">Dengarkan. Amati. Hubungkan kepingan cerita untuk mengungkap rahasia yang tersembunyi.</p>
+          <p class="section-side-copy">
+            Dibangun dengan Godot Engine 4 (Lisensi MIT), gaya visual <em>Kitab Lontar</em>, serta pemetaan resmi 10 Objek Pemajuan Kebudayaan (UU No. 5/2017).
+          </p>
         </div>
         <div class="feature-grid">
-          <article class="feature-card">
-            <span class="feature-number">01 / EXPLORE</span>
-            <span class="feature-icon" aria-hidden="true">⌖</span>
-            <h3>Jelajahi tempat<br>yang hidup</h3>
-            <p>Temukan sudut-sudut desa, rumah, dan lanskap yang menyimpan kisahnya sendiri.</p>
-          </article>
-          <article class="feature-card">
-            <span class="feature-number">02 / SOLVE</span>
-            <span class="feature-icon" aria-hidden="true">⌁</span>
-            <h3>Ikuti petunjuk<br>yang tersembunyi</h3>
-            <p>Susun petunjuk dan pecahkan teka-teki untuk menangkap kembali sinyal masa lalu.</p>
-          </article>
-          <article class="feature-card">
-            <span class="feature-number">03 / DISCOVER</span>
-            <span class="feature-icon" aria-hidden="true">✳</span>
-            <h3>Kenali warisan<br>yang berharga</h3>
-            <p>Belajar tentang tradisi dan nilai budaya melalui pengalaman bermain yang personal.</p>
+          <article v-for="p in pillars" :key="p.no" class="feature-card">
+            <span class="feature-number">{{ p.no }}</span>
+            <span class="feature-icon" aria-hidden="true">{{ p.symbol }}</span>
+            <h3>{{ p.title }}</h3>
+            <p>{{ p.desc }}</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="chapter-section section-pad">
-      <div class="page-width">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow eyebrow-dark"><span class="eyebrow-line" /> TIGA BABAK, SATU PERJALANAN</p>
-            <h2>Cerita yang<br>menunggu <em>dibuka.</em></h2>
-          </div>
-          <NuxtLink class="arrow-link" to="/journey">Lihat seluruh perjalanan <span aria-hidden="true">↗</span></NuxtLink>
-        </div>
-        <div class="chapter-grid">
-          <NuxtLink v-for="chapter in chapters" :key="chapter.number" class="chapter-card" to="/journey">
-            <div class="chapter-art" :class="chapter.image">
-              <span class="chapter-no">{{ chapter.number }}</span>
-              <span class="chapter-arrow" aria-hidden="true">↗</span>
-            </div>
-            <p class="chapter-place">{{ chapter.place }}</p>
-            <h3>{{ chapter.title }}</h3>
-          </NuxtLink>
-        </div>
-      </div>
-    </section>
-
+    <!-- CLOSING CTA -->
     <section class="closing-cta">
       <div class="closing-inner page-width">
-        <p class="eyebrow"><span class="eyebrow-line" /> APAKAH KAMU MENDENGARNYA?</p>
-        <h2>Frekuensi itu<br>memanggil <em>namamu.</em></h2>
-        <NuxtLink class="button button-light" to="/journey">Mulai perjalanan <span aria-hidden="true">↗</span></NuxtLink>
+        <p class="eyebrow"><span class="eyebrow-line" /> TIM KITA GAPAKE AI · BUDAYA GO! 2026</p>
+        <h2>Frekuensi Nusantara<br>memanggil <em>namamu.</em></h2>
+        <p class="closing-sub">
+          Pelajari rancangan bisnis, bukti uji QA, dan materi presentasi lengkap kami melalui berkas resmi BUDAYA GO! 2026.
+        </p>
+        <div class="closing-actions">
+          <a class="button button-light" :href="OFFICIAL_LINKS.pitchDeck" target="_blank" rel="noopener noreferrer">
+            Buka Pitch Deck (12 Slide) <span aria-hidden="true">↗</span>
+          </a>
+          <a class="button button-outline" :href="OFFICIAL_LINKS.instagram" target="_blank" rel="noopener noreferrer">
+            Instagram @backin.culture <span aria-hidden="true">↗</span>
+          </a>
+          <NuxtLink class="button button-outline" to="/about">
+            Tentang Tim &amp; Teknis <span aria-hidden="true">→</span>
+          </NuxtLink>
+        </div>
       </div>
     </section>
   </div>
